@@ -1,7 +1,25 @@
-import { ConnectButton } from "thirdweb/react";
+import { ConnectEmbed } from "thirdweb/react";
 import thirdwebIcon from "./thirdweb.svg";
 import { client } from "./client";
+import { inAppWallet, createWallet } from "thirdweb/wallets";
 
+const wallets = [
+  inAppWallet({
+    auth: {
+      options: [
+        "google",
+        "discord",
+        "telegram",
+        "x",
+        "email",
+      ],
+    },
+  }),
+  createWallet("io.metamask"),
+  createWallet("io.ethermail"),
+  createWallet("com.coinbase.wallet"),
+  createWallet("me.rainbow"),
+];
 export function App() {
 	return (
 		<main className="p-4 pb-10 min-h-[100vh] flex items-center justify-center container max-w-screen-lg mx-auto">
@@ -9,12 +27,9 @@ export function App() {
 				
 
 				<div className="flex justify-center mb-20">
-					<ConnectButton
+					<ConnectEmbed
 						client={client}
-						appMetadata={{
-							name: "Example app",
-							url: "https://example.com",
-						}}
+						wallets={wallets}
 					/>
 				</div>
 
