@@ -1,4 +1,3 @@
-// src/components/LoginForm.tsx - Alternative with more control
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useActiveAccount, useDisconnect, ConnectButton } from "thirdweb/react";
@@ -12,7 +11,6 @@ interface LoginFormProps {
 const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
   const [message, setMessage] = useState<string>("");
   const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
-  const [authStatus, setAuthStatus] = useState<'idle' | 'connecting' | 'authenticating' | 'success' | 'error'>('idle');
 
   const API_BASE = "/api"; // using Vite proxy
 
@@ -45,40 +43,28 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
 
     try {
       setIsAuthenticating(true);
-      setAuthStatus('authenticating');
-      setMessage("🔐 Authenticating your wallet...");
-
       console.log("Authenticating wallet", {
         address: walletAddress,
         token: tokenId,
       });
 
       // Sign a message for authentication
-      const message = `Authenticate wallet ${walletAddress} at ${new Date().toISOString()}`;
-      const signature = await activeAccount.signMessage({ message });
+      const messageToSign = `Authenticate wallet ${walletAddress}`;
+      const signature = await activeAccount.signMessage({ message: messageToSign });
 
       const res = await axios.post(API_BASE + "/walletAuth", {
         address: walletAddress,
         signature,
-        message,
+        message: messageToSign,
         token: tokenId,
       });
 
       const { idToken } = res.data;
       localStorage.setItem("idToken", idToken);
       console.log("✅ Wallet Auth Success. idToken:", idToken);
-      
-      setAuthStatus('success');
       setMessage("✅ Wallet authentication successful!");
-      
-      // Optional: Redirect after successful auth
-      setTimeout(() => {
-        // window.location.href = '/dashboard';
-      }, 2000);
-
     } catch (err: any) {
       console.error("❌ Wallet Auth Error:", err.response || err);
-      setAuthStatus('error');
       setMessage(
         "❌ " + (err.response?.data?.message || err.message || "Wallet auth failed")
       );
@@ -89,175 +75,115 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
 
   const handleLogout = () => {
     localStorage.removeItem("idToken");
-    disconnect();
-    setAuthStatus('idle');
-    setMessage("👋 Logged out successfully.");
+    if (activeAccount) {
+      disconnect();
+    }
+    setMessage("👋 Logged out.");
   };
 
-  const getStatusColor = () => {
-    switch (authStatus) {
-      case 'connecting': return '#ff9800';
-      case 'authenticating': return '#2196F3';
-      case 'success': return '#4caf50';
-      case 'error': return '#f44336';
-      default: return '#9e9e9e';
+  const handleDisconnect = () => {
+    if (activeAccount) {
+      disconnect();
     }
   };
 
   return (
-    <div style={{ padding: "20px", maxWidth: "450px", margin: "0 auto" }}>
-      {/* Header */}
-      <div style={{ textAlign: "center", marginBottom: "30px" }}>
-        <h2 style={{ 
-          color: "white", 
-          fontSize: "28px",
-          fontWeight: "300",
-          marginBottom: "8px"
-        }}>
-          Web3 Authentication
-        </h2>
-        <p style={{ 
-          color: "#ccc", 
-          fontSize: "14px",
-          margin: "0"
-        }}>
-          Connect your wallet to continue
-        </p>
-      </div>
-
+    <div style={{ padding: "20px", maxWidth: "400px", margin: "0 auto" }}>
       {/* TokenId Display */}
       {tokenId && (
         <div style={{ 
-          marginBottom: "25px", 
+          marginBottom: "20px", 
           padding: "15px", 
           backgroundColor: "rgba(0, 0, 0, 0.7)", 
-          borderRadius: "12px",
+          borderRadius: "8px",
           border: "1px solid rgba(255, 255, 255, 0.1)"
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <span style={{ color: "#4caf50", fontSize: "18px" }}>🔑</span>
-            <div>
-              <strong style={{ color: "white", fontSize: "14px" }}>Session Token:</strong>
-              <div style={{ 
-                color: "#4caf50", 
-                fontFamily: "monospace", 
-                fontSize: "12px",
-                marginTop: "4px"
-              }}>
-                {tokenId}
-              </div>
-            </div>
-          </div>
+          <strong style={{ color: "white" }}>Token ID:</strong> 
+          <span style={{ color: "#4caf50", fontFamily: "monospace" }}> {tokenId}</span>
         </div>
       )}
 
-      {/* Status Indicator */}
-      <div style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: "10px",
-        marginBottom: "25px",
-        padding: "12px",
-        backgroundColor: "rgba(255, 255, 255, 0.05)",
-        borderRadius: "8px",
-        border: `1px solid ${getStatusColor()}30`
+      <h3 style={{ 
+        color: "white", 
+        textAlign: "center", 
+        marginBottom: "30px",
+        fontSize: "24px",
+        fontWeight: "300"
       }}>
+        Connect Your Wallet
+      </h3>
+
+      {/* Loading State */}
+      {isAuthenticating && (
         <div style={{
-          width: "10px",
-          height: "10px",
-          borderRadius: "50%",
-          backgroundColor: getStatusColor(),
-          animation: isAuthenticating ? "pulse 1.5s infinite" : "none"
-        }} />
-        <span style={{ color: "white", fontSize: "14px" }}>
-          Status: <strong style={{ color: getStatusColor() }}>
-            {authStatus === 'idle' ? 'Ready' : 
-             authStatus === 'connecting' ? 'Connecting' :
-             authStatus === 'authenticating' ? 'Authenticating' :
-             authStatus === 'success' ? 'Success' : 'Error'}
-          </strong>
-        </span>
-      </div>
+          textAlign: "center",
+          padding: "20px",
+          backgroundColor: "rgba(33, 150, 243, 0.1)",
+          borderRadius: "8px",
+          marginBottom: "20px",
+          border: "1px solid rgba(33, 150, 243, 0.3)"
+        }}>
+          <div style={{
+            display: "inline-block",
+            width: "20px",
+            height: "20px",
+            border: "2px solid #2196F3",
+            borderTop: "2px solid transparent",
+            borderRadius: "50%",
+            animation: "spin 1s linear infinite",
+            marginBottom: "10px"
+          }} />
+          <p style={{ color: "#2196F3", margin: "0", fontSize: "14px" }}>
+            Authenticating wallet...
+          </p>
+        </div>
+      )}
 
       {/* Thirdweb Connect Button */}
       <div style={{ 
         display: "flex", 
         justifyContent: "center", 
-        marginBottom: "25px" 
+        marginBottom: "30px" 
       }}>
-        <div style={{
-          padding: "4px",
-          background: "linear-gradient(45deg, #667eea, #764ba2)",
-          borderRadius: "12px"
-        }}>
-          <ConnectButton
-            client={client}
-            connectModal={{ size: "compact" }}
-            wallets={wallets}
-          />
-        </div>
+        <ConnectButton
+          client={client}
+          connectModal={{ size: "compact" }}
+          wallets={wallets}
+        />
       </div>
 
-      {/* Connection Details */}
+      {/* Connection Status */}
       {walletAddress && (
         <div style={{ 
-          marginBottom: "25px",
-          padding: "20px",
+          textAlign: "center", 
+          marginBottom: "20px",
+          padding: "15px",
           backgroundColor: "rgba(76, 175, 80, 0.1)",
-          borderRadius: "12px",
+          borderRadius: "8px",
           border: "1px solid rgba(76, 175, 80, 0.3)"
         }}>
-          <h4 style={{ 
-            color: "white", 
-            margin: "0 0 15px 0", 
-            fontSize: "16px",
-            display: "flex",
-            alignItems: "center",
-            gap: "8px"
+          <p style={{ color: "white", marginBottom: "8px", fontSize: "14px" }}>
+            <strong>Connected:</strong> {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
+          </p>
+          <p style={{ 
+            fontSize: "12px", 
+            color: "#ccc", 
+            wordBreak: "break-all", 
+            marginBottom: "15px",
+            fontFamily: "monospace"
           }}>
-            <span>🔗</span> Wallet Connected
-          </h4>
-          
-          <div style={{ marginBottom: "12px" }}>
-            <span style={{ color: "#ccc", fontSize: "12px" }}>Address:</span>
-            <div style={{ 
-              color: "white", 
-              fontFamily: "monospace", 
-              fontSize: "14px",
-              marginTop: "4px"
-            }}>
-              {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
-            </div>
-          </div>
-          
-          <div style={{ marginBottom: "15px" }}>
-            <span style={{ color: "#ccc", fontSize: "12px" }}>Full Address:</span>
-            <div style={{ 
-              color: "#4caf50", 
-              fontFamily: "monospace", 
-              fontSize: "11px",
-              wordBreak: "break-all",
-              marginTop: "4px",
-              padding: "8px",
-              backgroundColor: "rgba(0, 0, 0, 0.3)",
-              borderRadius: "4px"
-            }}>
-              {walletAddress}
-            </div>
-          </div>
-          
+            {walletAddress}
+          </p>
           <button 
-            onClick={disconnect}
+            onClick={handleDisconnect}
             style={{
-              padding: "10px 16px",
+              padding: "8px 16px",
               backgroundColor: "#f44336",
               color: "white",
               border: "none",
-              borderRadius: "8px",
+              borderRadius: "6px",
               cursor: "pointer",
-              fontSize: "14px",
-              fontWeight: "500"
+              fontSize: "14px"
             }}
           >
             Disconnect Wallet
@@ -265,13 +191,8 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         </div>
       )}
 
-      {/* Action Buttons */}
-      <div style={{ 
-        display: "flex", 
-        gap: "10px", 
-        justifyContent: "center",
-        marginBottom: "25px" 
-      }}>
+      {/* Logout Button */}
+      <div style={{ textAlign: "center", marginBottom: "20px" }}>
         <button 
           onClick={handleLogout}
           style={{
@@ -279,27 +200,12 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
             backgroundColor: "#9e9e9e",
             color: "white",
             border: "none",
-            borderRadius: "8px",
+            borderRadius: "6px",
             cursor: "pointer",
             fontSize: "14px"
           }}
         >
           Clear Session
-        </button>
-        
-        <button 
-          onClick={() => window.location.reload()}
-          style={{
-            padding: "10px 20px",
-            backgroundColor: "#607d8b",
-            color: "white",
-            border: "none",
-            borderRadius: "8px",
-            cursor: "pointer",
-            fontSize: "14px"
-          }}
-        >
-          Refresh
         </button>
       </div>
 
@@ -307,26 +213,21 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
       {message && (
         <div style={{ 
           color: message.startsWith("❌") ? "#f44336" : "#4caf50",
+          marginTop: "20px",
           padding: "15px",
           backgroundColor: message.startsWith("❌") ? "rgba(244, 67, 54, 0.1)" : "rgba(76, 175, 80, 0.1)",
-          borderRadius: "12px",
+          borderRadius: "8px",
           textAlign: "center",
-          fontWeight: "500",
-          border: message.startsWith("❌") ? "1px solid rgba(244, 67, 54, 0.3)" : "1px solid rgba(76, 175, 80, 0.3)",
-          fontSize: "14px"
+          fontWeight: "bold",
+          border: message.startsWith("❌") ? "1px solid rgba(244, 67, 54, 0.3)" : "1px solid rgba(76, 175, 80, 0.3)"
         }}>
           {message}
         </div>
       )}
 
-      {/* Add CSS animations */}
+      {/* Add CSS animation for loading spinner */}
       <style>
         {`
-          @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-          }
-          
           @keyframes spin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
