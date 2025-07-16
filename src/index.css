@@ -20,3 +20,26 @@
     @apply bg-zinc-950 text-neutral-200;
   }
 }
+.background-image {
+  background-image: url("/src/assets/banner.png"); 
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: brightness(0.9);
+}
+
+.skew-container {
+  transform: skewX(-10deg);
+  background: black;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.536);
+  border-radius: 12px;
+}
+
+.skew-inner {
+  transform: skewX(10deg);
+}
+
+/* Optional smooth corners and hover effect */
+.skew-inner .tw-connect-embed {
+  border-radius: 8px;
+}
