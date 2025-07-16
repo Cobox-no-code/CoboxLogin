@@ -1,6 +1,7 @@
+// src/components/LoginForm.tsx
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import { useActiveAccount, useDisconnect, ConnectButton } from "thirdweb/react";
+import { useActiveAccount, useDisconnect, ConnectButton, useActiveWallet } from "thirdweb/react";
 import { inAppWallet, createWallet } from "thirdweb/wallets";
 import { client } from "../client";
 
@@ -16,6 +17,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
 
   const { disconnect } = useDisconnect();
   const activeAccount = useActiveAccount();
+  const activeWallet = useActiveWallet();
   const walletAddress = activeAccount?.address;
 
   const wallets = [
@@ -75,15 +77,15 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
 
   const handleLogout = () => {
     localStorage.removeItem("idToken");
-    if (activeAccount) {
-      disconnect();
+    if (activeWallet) {
+      disconnect(activeWallet);
     }
     setMessage("👋 Logged out.");
   };
 
   const handleDisconnect = () => {
-    if (activeAccount) {
-      disconnect();
+    if (activeWallet) {
+      disconnect(activeWallet);
     }
   };
 
