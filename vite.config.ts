@@ -9,8 +9,9 @@ export default defineConfig({
     alias: {
       '@': resolve(__dirname, 'src'),
       './wallet/globalThis.safe/image.js': resolve(__dirname, 'src/empty-module.js'),
+      './wallet/globalThis.safe/index.js': resolve(__dirname, 'src/empty-module.js'),
     },
-  },
+  },  
   server: {
     proxy: {
       '/api': {
