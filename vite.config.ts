@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),
+      './wallet/globalThis.safe/image.js': resolve(__dirname, 'src/empty-module.js'),
     },
   },
   server: {
