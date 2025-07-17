@@ -18,7 +18,7 @@ const LoginPage: React.FC = () => {
   }, [location.search]);
 
   return (
-    <main className="min-h-screen flex items-center justify-center md:justify-end relative overflow-hidden bg-black">
+    <main className="min-h-screen flex items-center justify-center md:justify-end relative overflow-hidden bg-white">
       {/* Background Image */}
       <div className="absolute inset-0 background-image"></div>
 
