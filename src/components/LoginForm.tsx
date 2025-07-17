@@ -1,7 +1,7 @@
 // src/components/LoginForm.tsx
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import { useActiveAccount, useDisconnect, ConnectButton, useActiveWallet, ConnectEmbed } from "thirdweb/react";
+import { useActiveAccount, useDisconnect, useActiveWallet, ConnectEmbed } from "thirdweb/react";
 import { inAppWallet, createWallet } from "thirdweb/wallets";
 import { client } from "../client";
 
