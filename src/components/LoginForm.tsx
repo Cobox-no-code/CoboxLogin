@@ -1,7 +1,7 @@
 // src/components/LoginForm.tsx
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import { useActiveAccount, useDisconnect, ConnectButton, useActiveWallet } from "thirdweb/react";
+import { useActiveAccount, useDisconnect, ConnectButton, useActiveWallet, ConnectEmbed } from "thirdweb/react";
 import { inAppWallet, createWallet } from "thirdweb/wallets";
 import { client } from "../client";
 
@@ -75,13 +75,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("idToken");
-    if (activeWallet) {
-      disconnect(activeWallet);
-    }
-    setMessage("👋 Logged out.");
-  };
+
 
   const handleDisconnect = () => {
     if (activeWallet) {
@@ -147,9 +141,8 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         justifyContent: "center", 
         marginBottom: "30px" 
       }}>
-        <ConnectButton
+        <ConnectEmbed
           client={client}
-          connectModal={{ size: "compact" }}
           wallets={wallets}
         />
       </div>
@@ -193,23 +186,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         </div>
       )}
 
-      {/* Logout Button */}
-      <div style={{ textAlign: "center", marginBottom: "20px" }}>
-        <button 
-          onClick={handleLogout}
-          style={{
-            padding: "10px 20px",
-            backgroundColor: "#9e9e9e",
-            color: "white",
-            border: "none",
-            borderRadius: "6px",
-            cursor: "pointer",
-            fontSize: "14px"
-          }}
-        >
-          Clear Session
-        </button>
-      </div>
+
 
       {/* Message Display */}
       {message && (
