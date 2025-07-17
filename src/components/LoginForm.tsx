@@ -104,9 +104,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         textAlign: "center", 
         marginBottom: "30px",
         fontSize: "24px",
-        fontWeight: "300"
+        fontWeight: "400"
       }}>
-        Connect Your Wallet
+        Login
       </h3>
 
       {/* Loading State */}
