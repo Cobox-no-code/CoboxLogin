@@ -94,6 +94,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         userData.walletType = activeWallet?.id;
       }
 
+      console.log("🚀 Sending to Firebase:", userData);
 
       // Step 1: Save user data to Firebase using your API
       const saveResponse = await axios.post(API_BASE + "/loginUser", { 
@@ -101,7 +102,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         token: tokenId 
       });
 
-      console.log("✅ Message:", saveResponse.data);
+      console.log("✅ Saved to Firebase:", saveResponse.data);
       setMessage("🔐 Getting authentication token...");
 
       // Step 2: Get Firebase custom token using your verifyToken API
