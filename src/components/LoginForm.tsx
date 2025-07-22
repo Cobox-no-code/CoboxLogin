@@ -84,7 +84,6 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         userData.authMethod = primaryProfile.type; // 'google', 'discord', etc.
         userData.thirdwebJWT = authToken; // Store Thirdweb's JWT if available
         
-        console.log("📋 Using profile data:", primaryProfile);
       } else {
         // Fallback for external wallets
         const walletName = walletInfo?.name || activeWallet?.id || 'External Wallet';
@@ -93,7 +92,6 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         userData.walletType = activeWallet?.id;
       }
 
-      console.log("🚀 Sending user data to Firebase:", userData);
 
       // Step 1: Save user data to Firebase using your API
       const saveResponse = await axios.post(API_BASE + "/loginUser", {
@@ -101,7 +99,6 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         token: tokenId,
       });
 
-      console.log("✅ User data saved to Firebase:", saveResponse.data);
       setMessage("🔐 Getting Firebase custom token...");
 
       // Step 2: Get Firebase custom token using your verifyToken API
@@ -109,7 +106,6 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         token: tokenId,
       });
 
-      console.log("✅ Firebase token received:", verifyResponse.data);
 
       const { customToken, userData: returnedUserData } = verifyResponse.data;
 
@@ -124,15 +120,11 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         localStorage.setItem("thirdwebJWT", authToken);
       }
 
-      console.log("🎉 Authentication complete!");
-      console.log("Firebase Custom Token:", customToken.substring(0, 50) + "...");
-      console.log("User Data from Firebase:", returnedUserData);
 
       setIsAuthenticated(true);
       setMessage("✅ Successfully authenticated and saved to Firebase!");
 
     } catch (error: any) {
-      console.error("❌ Firebase save error:", error.response || error);
       
       let errorMessage = "Failed to save to Firebase";
       if (error.response?.data?.error) {
