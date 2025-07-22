@@ -1,4 +1,4 @@
-// src/components/LoginForm.tsx - Step 2: Add API Integration
+// src/components/LoginForm.tsx - Cleaned Version
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import {
@@ -27,7 +27,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
   const { disconnect } = useDisconnect();
   const walletAddress = activeAccount?.address;
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL; 
+  // Fixed API_BASE with fallback
+  const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
+  
   // Authentication hooks
   const authToken = useAuthToken();
   const { data: profiles } = useProfiles({ client });
@@ -51,7 +53,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL;
     const existingToken = localStorage.getItem("customToken");
     if (existingToken) {
       setIsAuthenticated(true);
-      setMessage("You are already logged in!");
+      setMessage("✅ You are already logged in!");
     }
   }, []);
 
@@ -67,7 +69,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL;
 
     try {
       setIsAuthenticating(true);
-      setMessage("Logging you in...");
+      setMessage("🔄 Logging you in...");
 
       // Extract user data from Thirdweb profiles
       let userData: any = {
@@ -78,11 +80,12 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL;
       // Get real user data from profiles
       if (profiles && profiles.length > 0) {
         const primaryProfile = profiles[0];
-        userData.name = `User ${walletAddress.slice(0, 6)}`; // Safe fallback since 'name' doesn't exist
+        userData.name = `User ${walletAddress.slice(0, 6)}`; // Safe fallback
         userData.email = primaryProfile.details?.email;
         userData.authMethod = primaryProfile.type; // 'google', 'discord', etc.
         userData.thirdwebJWT = authToken; // Store Thirdweb's JWT if available
 
+        console.log("📋 Using profile data:", primaryProfile);
       } else {
         // Fallback for external wallets
         const walletName = walletInfo?.name || activeWallet?.id || 'External Wallet';
@@ -93,30 +96,39 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL;
 
 
       // Step 1: Save user data to Firebase using your API
-      await axios.post(API_BASE + "/loginUser", { userData, token: tokenId });
+      const saveResponse = await axios.post(API_BASE + "/loginUser", { 
+        userData, 
+        token: tokenId 
+      });
+
+      console.log("✅ Message:", saveResponse.data);
+      setMessage("🔐 Getting authentication token...");
 
       // Step 2: Get Firebase custom token using your verifyToken API
-      const verifyResponse = await axios.post(API_BASE + "/verifyToken", { token: tokenId });
+      const verifyResponse = await axios.post(API_BASE + "/verifyToken", { 
+        token: tokenId 
+      });
+      
       const { customToken } = verifyResponse.data;
 
       if (!customToken) {
-        throw new Error("Login failed, please try again later.");
+        throw new Error("No authentication token received. Please try again.");
       }
 
-      // Store Firebase custom token
+      // Store tokens
       localStorage.setItem("customToken", customToken);
-      // Also keep Thirdweb JWT if available
       if (authToken) {
         localStorage.setItem("thirdwebJWT", authToken);
       }
 
-
+      console.log("🎉 Authentication complete!");
       setIsAuthenticated(true);
-      setMessage("You are now logged in!");
+      setMessage("✅ You are now logged in!");
 
     } catch (error: any) {
-
-      let errorMessage = "Login failed. Please try again later.";
+      console.error("❌ Authentication error:", error.response || error);
+      
+      let errorMessage = "Login failed. Please try again.";
       if (error.response?.data?.error) {
         errorMessage = error.response.data.error;
       } else if (error.message) {
@@ -133,7 +145,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL;
     localStorage.removeItem("customToken");
     localStorage.removeItem("thirdwebJWT");
     setIsAuthenticated(false);
-    setMessage("You have logged out.");
+    setMessage("👋 You have logged out.");
   };
 
   const handleDisconnect = () => {
@@ -142,7 +154,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL;
       localStorage.removeItem("customToken");
       localStorage.removeItem("thirdwebJWT");
       setIsAuthenticated(false);
-      setMessage("Wallet disconnected.");
+      setMessage("🔌 Wallet disconnected and logged out.");
     }
   };
 
@@ -150,8 +162,14 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL;
     <div style={{ padding: "20px", maxWidth: "450px", margin: "0 auto" }}>
       {/* TokenId Display */}
       {tokenId && (
-        <div style={{ marginBottom: "20px", padding: "15px", backgroundColor: "rgba(0,0,0,0.7)", borderRadius: "8px" }}>
-          <strong style={{ color: "white" }}>Session Token ID:</strong>
+        <div style={{ 
+          marginBottom: "20px", 
+          padding: "15px", 
+          backgroundColor: "rgba(0, 0, 0, 0.7)", 
+          borderRadius: "8px",
+          border: "1px solid rgba(255, 255, 255, 0.1)"
+        }}>
+          <strong style={{ color: "white" }}>Session Token:</strong>
           <span style={{ color: "#4caf50", fontFamily: "monospace" }}> {tokenId}</span>
         </div>
       )}
@@ -187,7 +205,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL;
             marginBottom: "10px"
           }} />
           <p style={{ color: "#2196F3", margin: "0", fontSize: "14px" }}>
-            Logging you in...
+            Authenticating...
           </p>
         </div>
       )}
@@ -201,10 +219,13 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL;
         <ConnectEmbed
           client={client}
           wallets={wallets}
+          onConnect={(wallet) => {
+            console.log("🎯 Wallet connected:", wallet);
+          }}
         />
       </div>
 
-      {/* Connection & Authentication Status */}
+      {/* Connection Status */}
       {walletAddress && (
         <div style={{
           padding: "20px",
@@ -218,22 +239,70 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL;
             margin: "0 0 15px 0",
             textAlign: "center"
           }}>
-            {isAuthenticated ? "You are logged in." : "Connecting..."}
+            {isAuthenticated ? "✅ Successfully Logged In" : "🔄 Processing..."}
           </h4>
-          <p style={{ color: "white", fontSize: "14px" }}>Address:</p>
-          <p style={{ color: "#4caf50", fontFamily: "monospace", fontSize: "12px" }}>{walletAddress}</p>
-          <div style={{ justifyContent: "center", marginBottom: "20px", gap: "10px", display: "flex", flexDirection: "row", alignItems: "center" }}>
-          <button onClick={handleDisconnect} style={{ padding: "8px 16px", backgroundColor: "#f44336", color: "white", border: "none", borderRadius: "6px", cursor: "pointer" }}>Disconnect</button>
-        </div>
+          
+          <div style={{ marginBottom: "15px" }}>
+            <strong style={{ color: "white", fontSize: "14px" }}>Wallet Address:</strong>
+            <p style={{ 
+              color: "#4caf50", 
+              fontFamily: "monospace", 
+              fontSize: "12px",
+              margin: "4px 0",
+              wordBreak: "break-all"
+            }}>
+              {walletAddress}
+            </p>
+          </div>
 
-        </div>
-      )}
-
-      {isAuthenticated && (
-        <div style={{ justifyContent: "center", marginBottom: "20px", gap: "10px", display: "flex", flexDirection: "row", alignItems: "center" }}>
-          <button onClick={handleDisconnect} style={{ padding: "8px 16px", backgroundColor: "#f44336", color: "white", border: "none", borderRadius: "6px", cursor: "pointer" }}>Disconnect</button>
-
-          <button onClick={handleLogout} style={{ padding: "8px 16px", backgroundColor: "#9e9e9e", color: "white", border: "none", borderRadius: "6px", cursor: "pointer" }}>Logout</button>
+          {/* Profile Info */}
+          {profiles && profiles.length > 0 && (
+            <div style={{ marginBottom: "15px" }}>
+              <strong style={{ color: "white", fontSize: "14px" }}>Login Method:</strong>
+              <p style={{ color: "#ccc", fontSize: "12px", margin: "4px 0" }}>
+                {profiles[0].type} ({profiles[0].details?.email || 'No email'})
+              </p>
+            </div>
+          )}
+          
+          <div style={{ 
+            display: "flex", 
+            gap: "10px", 
+            justifyContent: "center",
+            marginTop: "15px" 
+          }}>
+            <button 
+              onClick={handleDisconnect} 
+              style={{ 
+                padding: "8px 16px", 
+                backgroundColor: "#f44336", 
+                color: "white", 
+                border: "none", 
+                borderRadius: "6px", 
+                cursor: "pointer",
+                fontSize: "14px"
+              }}
+            >
+              Disconnect
+            </button>
+            
+            {isAuthenticated && (
+              <button 
+                onClick={handleLogout} 
+                style={{ 
+                  padding: "8px 16px", 
+                  backgroundColor: "#9e9e9e", 
+                  color: "white", 
+                  border: "none", 
+                  borderRadius: "6px", 
+                  cursor: "pointer",
+                  fontSize: "14px"
+                }}
+              >
+                Logout
+              </button>
+            )}
+          </div>
         </div>
       )}
 
