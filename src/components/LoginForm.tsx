@@ -27,7 +27,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
   const { disconnect } = useDisconnect();
   const walletAddress = activeAccount?.address;
 
-  const API_BASE = "/api"; // Vite proxy
+  const API_BASE = "https://us-central1-nocodestudio-6a434.cloudfunctions.net"; // Vite proxy
 
   // Authentication hooks
   const authToken = useAuthToken();
