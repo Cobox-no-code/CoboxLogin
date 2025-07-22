@@ -1,9 +1,9 @@
 // src/components/LoginForm.tsx - Step 2: Add API Integration
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import { 
-  useActiveAccount, 
-  ConnectEmbed, 
+import {
+  useActiveAccount,
+  ConnectEmbed,
   useAuthToken,
   useProfiles,
   useWalletInfo,
@@ -26,9 +26,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
   const activeWallet = useActiveWallet();
   const { disconnect } = useDisconnect();
   const walletAddress = activeAccount?.address;
-  
+
   const API_BASE = "/api"; // Vite proxy
-  
+
   // Authentication hooks
   const authToken = useAuthToken();
   const { data: profiles } = useProfiles({ client });
@@ -41,10 +41,10 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
       },
     }),
     createWallet("io.metamask"),
+    createWallet("io.ethermail"),
     createWallet("com.coinbase.wallet"),
     createWallet("me.rainbow"),
     createWallet("io.rabby"),
-    createWallet("io.ethermail"),
   ];
 
   // Check if already authenticated
@@ -52,7 +52,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
     const existingToken = localStorage.getItem("customToken");
     if (existingToken) {
       setIsAuthenticated(true);
-      setMessage("✅ Already authenticated!");
+      setMessage("You are already logged in!");
     }
   }, []);
 
@@ -68,7 +68,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
 
     try {
       setIsAuthenticating(true);
-      setMessage("💾 Saving user data to Firebase...");
+      setMessage("Logging you in...");
 
       // Extract user data from Thirdweb profiles
       let userData: any = {
@@ -83,7 +83,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         userData.email = primaryProfile.details?.email;
         userData.authMethod = primaryProfile.type; // 'google', 'discord', etc.
         userData.thirdwebJWT = authToken; // Store Thirdweb's JWT if available
-        
+
       } else {
         // Fallback for external wallets
         const walletName = walletInfo?.name || activeWallet?.id || 'External Wallet';
@@ -94,23 +94,14 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
 
 
       // Step 1: Save user data to Firebase using your API
-      const saveResponse = await axios.post(API_BASE + "/loginUser", {
-        userData: userData,
-        token: tokenId,
-      });
-
-      setMessage("🔐 Getting Firebase custom token...");
+      await axios.post(API_BASE + "/loginUser", { userData, token: tokenId });
 
       // Step 2: Get Firebase custom token using your verifyToken API
-      const verifyResponse = await axios.post(API_BASE + "/verifyToken", {
-        token: tokenId,
-      });
-
-
-      const { customToken, userData: returnedUserData } = verifyResponse.data;
+      const verifyResponse = await axios.post(API_BASE + "/verifyToken", { token: tokenId });
+      const { customToken } = verifyResponse.data;
 
       if (!customToken) {
-        throw new Error("No custom token received from Firebase");
+        throw new Error("Login failed, please try again later.");
       }
 
       // Store Firebase custom token
@@ -122,17 +113,17 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
 
 
       setIsAuthenticated(true);
-      setMessage("✅ Successfully authenticated and saved to Firebase!");
+      setMessage("You are now logged in!");
 
     } catch (error: any) {
-      
-      let errorMessage = "Failed to save to Firebase";
+
+      let errorMessage = "Login failed. Please try again later.";
       if (error.response?.data?.error) {
         errorMessage = error.response.data.error;
       } else if (error.message) {
         errorMessage = error.message;
       }
-      
+
       setMessage("❌ " + errorMessage);
     } finally {
       setIsAuthenticating(false);
@@ -143,7 +134,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
     localStorage.removeItem("customToken");
     localStorage.removeItem("thirdwebJWT");
     setIsAuthenticated(false);
-    setMessage("👋 Logged out from Firebase.");
+    setMessage("You have logged out.");
   };
 
   const handleDisconnect = () => {
@@ -152,7 +143,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
       localStorage.removeItem("customToken");
       localStorage.removeItem("thirdwebJWT");
       setIsAuthenticated(false);
-      setMessage("🔌 Wallet disconnected and logged out.");
+      setMessage("Wallet disconnected.");
     }
   };
 
@@ -160,21 +151,15 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
     <div style={{ padding: "20px", maxWidth: "450px", margin: "0 auto" }}>
       {/* TokenId Display */}
       {tokenId && (
-        <div style={{ 
-          marginBottom: "20px", 
-          padding: "15px", 
-          backgroundColor: "rgba(0, 0, 0, 0.7)", 
-          borderRadius: "8px",
-          border: "1px solid rgba(255, 255, 255, 0.1)"
-        }}>
-          <strong style={{ color: "white" }}>Token ID from URL:</strong> 
+        <div style={{ marginBottom: "20px", padding: "15px", backgroundColor: "rgba(0,0,0,0.7)", borderRadius: "8px" }}>
+          <strong style={{ color: "white" }}>Session Token ID:</strong>
           <span style={{ color: "#4caf50", fontFamily: "monospace" }}> {tokenId}</span>
         </div>
       )}
 
-      <h3 style={{ 
-        color: "white", 
-        textAlign: "center", 
+      <h3 style={{
+        color: "white",
+        textAlign: "center",
         marginBottom: "30px",
         fontSize: "24px",
         fontWeight: "400"
@@ -203,158 +188,57 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
             marginBottom: "10px"
           }} />
           <p style={{ color: "#2196F3", margin: "0", fontSize: "14px" }}>
-            Saving to Firebase...
+            Logging you in...
           </p>
         </div>
       )}
 
       {/* ConnectEmbed */}
-      <div style={{ 
-        display: "flex", 
-        justifyContent: "center", 
-        marginBottom: "30px" 
+      <div style={{
+        display: "flex",
+        justifyContent: "center",
+        marginBottom: "30px"
       }}>
         <ConnectEmbed
           client={client}
           wallets={wallets}
-          onConnect={(wallet) => {
-            console.log("🎯 Wallet connected:", wallet);
-          }}
         />
       </div>
 
       {/* Connection & Authentication Status */}
       {walletAddress && (
-        <div style={{ 
+        <div style={{
           padding: "20px",
           backgroundColor: isAuthenticated ? "rgba(76, 175, 80, 0.1)" : "rgba(255, 152, 0, 0.1)",
           borderRadius: "12px",
           border: isAuthenticated ? "1px solid rgba(76, 175, 80, 0.3)" : "1px solid rgba(255, 152, 0, 0.3)",
           marginBottom: "20px"
         }}>
-          <h4 style={{ 
-            color: isAuthenticated ? "#4caf50" : "#ff9800", 
-            margin: "0 0 15px 0", 
-            textAlign: "center" 
+          <h4 style={{
+            color: isAuthenticated ? "#4caf50" : "#ff9800",
+            margin: "0 0 15px 0",
+            textAlign: "center"
           }}>
-            {isAuthenticated ? "✅ Authenticated & Saved to Firebase!" : "🔄 Connected - Saving to Firebase..."}
+            {isAuthenticated ? "You are logged in." : "Connecting..."}
           </h4>
+          <p style={{ color: "white", fontSize: "14px" }}>Address:</p>
+          <p style={{ color: "#4caf50", fontFamily: "monospace", fontSize: "12px" }}>{walletAddress}</p>
           
-          {/* User Info */}
-          <div style={{ marginBottom: "12px" }}>
-            <strong style={{ color: "white", fontSize: "14px" }}>Address:</strong>
-            <p style={{ 
-              color: "#4caf50", 
-              fontFamily: "monospace", 
-              fontSize: "12px",
-              margin: "4px 0",
-              wordBreak: "break-all"
-            }}>
-              {walletAddress}
-            </p>
-          </div>
 
-          {/* Profile Info */}
-          {profiles && profiles.length > 0 && (
-            <div style={{ marginBottom: "12px" }}>
-              <strong style={{ color: "white", fontSize: "14px" }}>Profile:</strong>
-              <div style={{ 
-                backgroundColor: "rgba(0,0,0,0.3)", 
-                padding: "8px", 
-                borderRadius: "4px",
-                marginTop: "4px"
-              }}>
-                <p style={{ color: "#4caf50", fontSize: "12px", margin: "2px 0" }}>
-                  Type: {profiles[0].type}
-                </p>
-                {profiles[0].details?.email && (
-                  <p style={{ color: "#ccc", fontSize: "12px", margin: "2px 0" }}>
-                    Email: {profiles[0].details.email}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Authentication Status */}
-          <div style={{ marginTop: "15px" }}>
-            <strong style={{ color: "white", fontSize: "14px" }}>Firebase Status:</strong>
-            <div style={{ marginTop: "8px" }}>
-              <span style={{ 
-                color: isAuthenticated ? "#4caf50" : "#ff9800",
-                fontSize: "12px",
-                fontWeight: "bold"
-              }}>
-                {isAuthenticated ? "✅ Saved to Firebase Database" : "⏳ Processing..."}
-              </span>
-            </div>
-          </div>
-
-          {/* Disconnect Button */}
-          <div style={{ textAlign: "center", marginTop: "15px" }}>
-            <button 
-              onClick={handleDisconnect}
-              style={{
-                padding: "8px 16px",
-                backgroundColor: "#f44336",
-                color: "white",
-                border: "none",
-                borderRadius: "6px",
-                cursor: "pointer",
-                fontSize: "14px",
-                fontWeight: "bold"
-              }}
-            >
-              Disconnect Wallet
-            </button>
-          </div>
         </div>
       )}
 
-      {/* Action Buttons */}
       {isAuthenticated && (
-        <div style={{ 
-          display: "flex", 
-          gap: "10px", 
-          justifyContent: "center", 
-          marginBottom: "20px" 
-        }}>
-          <button 
-            onClick={handleLogout}
-            style={{
-              padding: "10px 20px",
-              backgroundColor: "#9e9e9e",
-              color: "white",
-              border: "none",
-              borderRadius: "6px",
-              cursor: "pointer",
-              fontSize: "14px"
-            }}
-          >
-            Clear Session Only
-          </button>
-          
-          <button 
-            onClick={handleDisconnect}
-            style={{
-              padding: "10px 20px",
-              backgroundColor: "#f44336",
-              color: "white",
-              border: "none",
-              borderRadius: "6px",
-              cursor: "pointer",
-              fontSize: "14px",
-              fontWeight: "bold"
-            }}
-          >
-            Disconnect & Logout
-          </button>
+        <div style={{ justifyContent: "center", marginBottom: "20px", gap: "10px", display: "flex", flexDirection: "row", alignItems: "center" }}>
+          <button onClick={handleDisconnect} style={{ padding: "8px 16px", backgroundColor: "#f44336", color: "white", border: "none", borderRadius: "6px", cursor: "pointer" }}>Disconnect</button>
+
+          <button onClick={handleLogout} style={{ padding: "8px 16px", backgroundColor: "#9e9e9e", color: "white", border: "none", borderRadius: "6px", cursor: "pointer" }}>Logout</button>
         </div>
       )}
 
       {/* Message Display */}
       {message && (
-        <div style={{ 
+        <div style={{
           color: message.startsWith("❌") ? "#f44336" : "#4caf50",
           padding: "15px",
           backgroundColor: message.startsWith("❌") ? "rgba(244, 67, 54, 0.1)" : "rgba(76, 175, 80, 0.1)",
