@@ -27,8 +27,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
   const { disconnect } = useDisconnect();
   const walletAddress = activeAccount?.address;
 
-  const API_BASE = "https://us-central1-nocodestudio-6a434.cloudfunctions.net"; // Vite proxy
-
+const API_BASE = import.meta.env.VITE_API_BASE_URL; 
   // Authentication hooks
   const authToken = useAuthToken();
   const { data: profiles } = useProfiles({ client });
@@ -223,7 +222,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
           </h4>
           <p style={{ color: "white", fontSize: "14px" }}>Address:</p>
           <p style={{ color: "#4caf50", fontFamily: "monospace", fontSize: "12px" }}>{walletAddress}</p>
-          
+          <div style={{ justifyContent: "center", marginBottom: "20px", gap: "10px", display: "flex", flexDirection: "row", alignItems: "center" }}>
+          <button onClick={handleDisconnect} style={{ padding: "8px 16px", backgroundColor: "#f44336", color: "white", border: "none", borderRadius: "6px", cursor: "pointer" }}>Disconnect</button>
+        </div>
 
         </div>
       )}
