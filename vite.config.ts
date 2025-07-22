@@ -14,8 +14,20 @@ export default defineConfig({
   },  
   server: {
     proxy: {
+      '/api/loginUser': {
+        target: 'https://us-central1-nocodestudio-6a434.cloudfunctions.net/loginUser',
+        changeOrigin: true,
+        rewrite: (path) => path.replace('/api/loginUser', ''),
+        secure: true,
+      },
+      '/api/verifyToken': {
+        target: 'https://us-central1-nocodestudio-6a434.cloudfunctions.net/verifyToken',
+        changeOrigin: true,
+        rewrite: (path) => path.replace('/api/verifyToken', ''),
+        secure: true,
+      },
       '/api': {
-        target: 'https://us-central1-nocodestudio-6a434.cloudfunctions.net',
+        target: 'https://us-central1-nocodestudio-6a434.cloudfunctions.net/',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
         secure: true,
