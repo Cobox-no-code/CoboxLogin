@@ -103,26 +103,11 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
       });
 
       console.log("Message:", saveResponse.data);
-      setMessage("🔐 Getting authentication token...");
-
-      // Step 2: Get Firebase custom token using your verifyToken API
-      const verifyResponse = await axios.post(API_BASE + "/verifyToken", { 
-        token: tokenId 
-      });
       
-      const { customToken } = verifyResponse.data;
-
-      if (!customToken) {
-        throw new Error("No authentication token received. Please try again.");
-      }
-
-      // Store tokens
-      localStorage.setItem("customToken", customToken);
       if (authToken) {
         localStorage.setItem("thirdwebJWT", authToken);
       }
 
-      console.log("🎉 Authentication complete!");
       setIsAuthenticated(true);
       setMessage("✅ You are now logged in!");
 
