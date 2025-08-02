@@ -10,9 +10,12 @@ export default defineConfig({
       '@': resolve(__dirname, 'src'),
       './wallet/globalThis.safe/image.js': resolve(__dirname, 'src/empty-module.js'),
       './wallet/globalThis.safe/index.js': resolve(__dirname, 'src/empty-module.js'),
+      process: 'process/browser',
+      buffer: 'buffer/',
     },
   },  
   server: {
+    fs: { strict: false },
     proxy: {
       '/api/loginUser': {
         target: 'https://us-central1-nocodestudio-6a434.cloudfunctions.net/loginUser',
@@ -35,7 +38,9 @@ export default defineConfig({
     },
   },
   define: {
-    global: 'globalThis',
+    // global: 'globalThis',
+    global: 'window',      
+    'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV),
   },
   optimizeDeps: {
     include: ['react', 'react-dom'],

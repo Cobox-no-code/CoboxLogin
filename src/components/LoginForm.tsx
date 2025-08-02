@@ -1,46 +1,42 @@
-// src/components/LoginForm.tsx - Cleaned Version
+// src/components/LoginForm.tsx
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import {
+import {             // ← import
   useActiveAccount,
   ConnectEmbed,
   useAuthToken,
   useProfiles,
   useWalletInfo,
   useActiveWallet,
-  useDisconnect
+  useDisconnect,
 } from "thirdweb/react";
 import { inAppWallet, createWallet } from "thirdweb/wallets";
 import { client } from "../client";
+import { passport } from "./Immutablelogins";
+import { useNavigate } from "react-router-dom";
 
 interface LoginFormProps {
   tokenId: string | null;
 }
 
 const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
-  const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [message, setMessage] = useState<string>("");
+  const navigate = useNavigate(); // ← hook
+
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [message, setMessage] = useState("");
 
   const activeAccount = useActiveAccount();
   const activeWallet = useActiveWallet();
   const { disconnect } = useDisconnect();
   const walletAddress = activeAccount?.address;
 
-  // Fixed API_BASE with fallback
-  const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://us-central1-nocodestudio-6a434.cloudfunctions.net";
-  
-  // Authentication hooks
   const authToken = useAuthToken();
   const { data: profiles } = useProfiles({ client });
   const { data: walletInfo } = useWalletInfo(activeWallet?.id);
 
   const wallets = [
-    inAppWallet({
-      auth: {
-        options: ["email", "google", "discord", "telegram", "farcaster", "x"],
-      },
-    }),
+    inAppWallet({ auth: { options: ["email", "google", "discord", "telegram", "farcaster", "x"] } }),
     createWallet("io.metamask"),
     createWallet("io.ethermail"),
     createWallet("com.coinbase.wallet"),
@@ -48,90 +44,84 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
     createWallet("io.rabby"),
   ];
 
-  // Check if already authenticated
+  const API_BASE =
+    import.meta.env.VITE_API_BASE_URL ||
+    "https://us-central1-nocodestudio-6a434.cloudfunctions.net";
+
   useEffect(() => {
-    const existingToken = localStorage.getItem("customToken");
-    if (existingToken) {
+    if (localStorage.getItem("customToken")) {
       setIsAuthenticated(true);
       setMessage("✅ You are already logged in!");
     }
   }, []);
 
-  // Handle authentication when wallet connects
   useEffect(() => {
     if (walletAddress && tokenId && !isAuthenticating && !isAuthenticated) {
       handleSaveToFirebase();
     }
   }, [walletAddress, tokenId, isAuthenticating, isAuthenticated, profiles]);
 
-  const handleSaveToFirebase = async () => {
-    if (!walletAddress || !tokenId) return;
-
+  const handleImmutableLogin = async () => {
     try {
       setIsAuthenticating(true);
-      setMessage("🔄 Logging you in...");
+      setMessage("🚀 Opening Passport popup…");
 
-      // Extract user data from Thirdweb profiles
-      let userData: any = {
-        address: walletAddress,
-        authType: 'wallet'
-      };
+      // 1) open popup & await login
+      await passport.connectImx();
 
-      // Get real user data from profiles
-      if (profiles && profiles.length > 0) {
-        const primaryProfile = profiles[0];
-        userData.name = `User ${walletAddress.slice(0, 6)}`; // Safe fallback
-        userData.email = primaryProfile.details?.email;
-        userData.authMethod = primaryProfile.type; // 'google', 'discord', etc.
-        userData.thirdwebJWT = authToken; // Store Thirdweb's JWT if available
+      // 2) grab tokens
+      const accessToken = await passport.getAccessToken();
+      const idToken     = await passport.getIdToken();
 
-        console.log("📋 Using profile data:", primaryProfile);
-      } else {
-        // Fallback for external wallets
-        const walletName = walletInfo?.name || activeWallet?.id || 'External Wallet';
-        userData.name = `${walletName} User`;
-        userData.email = `${walletAddress.toLowerCase()}@wallet.connect`;
-        userData.walletType = activeWallet?.id;
-      }
+      // 3) persist them
+      localStorage.setItem("immutable_access_token", accessToken || "");
+      localStorage.setItem("immutable_id_token", idToken || "");
 
-      console.log("Sending:", userData);
+      setMessage("✅ Passport popup login successful!");
 
-      // Step 1: Save user data to Firebase using your API
-      const saveResponse = await axios.post(API_BASE + "/loginUser", { 
-        userData, 
-        token: tokenId 
-      });
+      // 4) redirect user
+      navigate("/dashboard", { replace: true });
 
-      console.log("Message:", saveResponse.data);
-      
-      if (authToken) {
-        localStorage.setItem("thirdwebJWT", authToken);
-      }
-
-      setIsAuthenticated(true);
-      setMessage("✅ You are now logged in!");
-
-    } catch (error: any) {
-      console.error("❌ Authentication error:", error.response || error);
-      
-      let errorMessage = "Login failed. Please try again.";
-      if (error.response?.data?.error) {
-        errorMessage = error.response.data.error;
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-
-      setMessage("❌ " + errorMessage);
+    } catch (e: any) {
+      console.error(e);
+      setMessage("❌ " + (e.response?.data?.error || e.message || "Popup login failed."));
     } finally {
       setIsAuthenticating(false);
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("customToken");
-    localStorage.removeItem("thirdwebJWT");
-    setIsAuthenticated(false);
-    setMessage("👋 You have logged out.");
+  const handleSaveToFirebase = async () => {
+    if (!walletAddress || !tokenId) return;
+    try {
+      setIsAuthenticating(true);
+      setMessage("🔄 Logging you in…");
+      let userData: any = { address: walletAddress, authType: "wallet" };
+      if (profiles && profiles.length > 0) {
+        const p = profiles[0];
+        userData.name = `User ${walletAddress.slice(0, 6)}`;
+        userData.email = p.details?.email;
+        userData.authMethod = p.type;
+        userData.thirdwebJWT = authToken;
+      } else {
+        const name = walletInfo?.name || activeWallet?.id || "External Wallet";
+        userData.name = `${name} User`;
+        userData.email = `${walletAddress.toLowerCase()}@wallet.connect`;
+        userData.walletType = activeWallet?.id;
+      }
+      const res = await axios.post(`${API_BASE}/loginUser`, {
+        userData,
+        token: tokenId,
+      });
+      if (authToken) localStorage.setItem("thirdwebJWT", authToken);
+      localStorage.setItem("customToken", res.data.customToken || tokenId);
+      setIsAuthenticated(true);
+      setMessage("✅ You are now logged in!");
+    } catch (e: any) {
+      console.error(e);
+      setMessage("❌ " + (e.response?.data?.error || e.message || "Login failed."));
+    } finally {
+      setIsAuthenticating(false);
+    }
   };
 
   const handleDisconnect = () => {
@@ -144,145 +134,141 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
     }
   };
 
+  const handleLogout = () => {
+    localStorage.removeItem("customToken");
+    localStorage.removeItem("thirdwebJWT");
+    setIsAuthenticated(false);
+    setMessage("👋 You have logged out.");
+  };
+
   return (
-    <div style={{ padding: "20px", maxWidth: "450px", margin: "0 auto" }}>
-      {/* TokenId Display */}
+    <div style={{ padding: 20, maxWidth: 450, margin: "0 auto" }}>
       {tokenId && (
-        <div style={{ 
-          marginBottom: "20px", 
-          padding: "15px", 
-          backgroundColor: "rgba(0, 0, 0, 0.7)", 
-          borderRadius: "8px",
-          border: "1px solid rgba(255, 255, 255, 0.1)"
-        }}>
+        <div style={{ marginBottom: 20, padding: 15, backgroundColor: "rgba(0,0,0,0.7)", borderRadius: 8 }}>
           <strong style={{ color: "white" }}>Session Token:</strong>
           <span style={{ color: "#4caf50", fontFamily: "monospace" }}> {tokenId}</span>
         </div>
       )}
-
-      <h3 style={{
-        color: "white",
-        textAlign: "center",
-        marginBottom: "30px",
-        fontSize: "24px",
-        fontWeight: "400"
-      }}>
+      <h3 style={{ color: "white", textAlign: "center", marginBottom: 12, fontSize: 24 }}>
         Login
       </h3>
+      <button
+        onClick={handleImmutableLogin}
+        style={{
+          width: "100%",
+          padding: "12px 0",
+          backgroundColor: "#2563EB",
+          color: "white",
+          fontWeight: 600,
+          borderRadius: 8,
+          marginBottom: 24,
+          border: "none",
+          cursor: "pointer",
+        }}
+      >
+        Login with Immutable Passport
+      </button>
 
-      {/* Loading State */}
       {isAuthenticating && (
-        <div style={{
-          textAlign: "center",
-          padding: "20px",
-          backgroundColor: "rgba(33, 150, 243, 0.1)",
-          borderRadius: "8px",
-          marginBottom: "20px",
-          border: "1px solid rgba(33, 150, 243, 0.3)"
-        }}>
-          <div style={{
-            display: "inline-block",
-            width: "20px",
-            height: "20px",
-            border: "2px solid #2196F3",
-            borderTop: "2px solid transparent",
-            borderRadius: "50%",
-            animation: "spin 1s linear infinite",
-            marginBottom: "10px"
-          }} />
-          <p style={{ color: "#2196F3", margin: "0", fontSize: "14px" }}>
-            Authenticating...
-          </p>
+        <div
+          style={{
+            textAlign: "center",
+            padding: 20,
+            backgroundColor: "rgba(33,150,243,0.1)",
+            borderRadius: 8,
+            marginBottom: 20,
+            border: "1px solid rgba(33,150,243,0.3)",
+          }}
+        >
+          <div
+            style={{
+              display: "inline-block",
+              width: 20,
+              height: 20,
+              border: "2px solid #2196F3",
+              borderTop: "2px solid transparent",
+              borderRadius: "50%",
+              animation: "spin 1s linear infinite",
+              marginBottom: 10,
+            }}
+          />
+          <p style={{ color: "#2196F3", margin: 0, fontSize: 14 }}>Authenticating…</p>
         </div>
       )}
 
-      {/* ConnectEmbed */}
-      <div style={{
-        display: "flex",
-        justifyContent: "center",
-        marginBottom: "30px"
-      }}>
-        <ConnectEmbed
-          client={client}
-          wallets={wallets}
-          onConnect={(wallet) => {
-            console.log("🎯 Wallet connected:", wallet);
-          }}
-        />
+      <div style={{ display: "flex", justifyContent: "center", marginBottom: 30 }}>
+        <ConnectEmbed client={client} wallets={wallets} onConnect={(w) => console.log(w)} />
       </div>
 
-      {/* Connection Status */}
       {walletAddress && (
-        <div style={{
-          padding: "20px",
-          backgroundColor: isAuthenticated ? "rgba(76, 175, 80, 0.1)" : "rgba(255, 152, 0, 0.1)",
-          borderRadius: "12px",
-          border: isAuthenticated ? "1px solid rgba(76, 175, 80, 0.3)" : "1px solid rgba(255, 152, 0, 0.3)",
-          marginBottom: "20px"
-        }}>
-          <h4 style={{
-            color: isAuthenticated ? "#4caf50" : "#ff9800",
-            margin: "0 0 15px 0",
-            textAlign: "center"
-          }}>
-            {isAuthenticated ? "✅ Successfully Logged In" : "🔄 Processing..."}
+        <div
+          style={{
+            padding: 20,
+            backgroundColor: isAuthenticated ? "rgba(76,175,80,0.1)" : "rgba(255,152,0,0.1)",
+            borderRadius: 12,
+            border: isAuthenticated
+              ? "1px solid rgba(76,175,80,0.3)"
+              : "1px solid rgba(255,152,0,0.3)",
+            marginBottom: 20,
+          }}
+        >
+          <h4
+            style={{
+              color: isAuthenticated ? "#4caf50" : "#ff9800",
+              margin: "0 0 15px",
+              textAlign: "center",
+            }}
+          >
+            {isAuthenticated ? "✅ Successfully Logged In" : "🔄 Processing…"}
           </h4>
-          
-          <div style={{ marginBottom: "15px" }}>
-            <strong style={{ color: "white", fontSize: "14px" }}>Wallet Address:</strong>
-            <p style={{ 
-              color: "#4caf50", 
-              fontFamily: "monospace", 
-              fontSize: "12px",
-              margin: "4px 0",
-              wordBreak: "break-all"
-            }}>
+          <div style={{ marginBottom: 15 }}>
+            <strong style={{ color: "white", fontSize: 14 }}>Wallet Address:</strong>
+            <p
+              style={{
+                color: "#4caf50",
+                fontFamily: "monospace",
+                fontSize: 12,
+                margin: "4px 0",
+                wordBreak: "break-all",
+              }}
+            >
               {walletAddress}
             </p>
           </div>
-
-          {/* Profile Info */}
           {profiles && profiles.length > 0 && (
-            <div style={{ marginBottom: "15px" }}>
-              <strong style={{ color: "white", fontSize: "14px" }}>Login Method:</strong>
-              <p style={{ color: "#ccc", fontSize: "12px", margin: "4px 0" }}>
-                {profiles[0].type} ({profiles[0].details?.email || 'No email'})
+            <div style={{ marginBottom: 15 }}>
+              <strong style={{ color: "white", fontSize: 14 }}>Login Method:</strong>
+              <p style={{ color: "#ccc", fontSize: 12, margin: "4px 0" }}>
+                {profiles[0].type} ({profiles[0].details?.email || "No email"})
               </p>
             </div>
           )}
-          
-          <div style={{ 
-            display: "flex", 
-            gap: "10px", 
-            justifyContent: "center",
-            marginTop: "15px" 
-          }}>
-            <button 
-              onClick={handleDisconnect} 
-              style={{ 
-                padding: "8px 16px", 
-                backgroundColor: "#f44336", 
-                color: "white", 
-                border: "none", 
-                borderRadius: "6px", 
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 15 }}>
+            <button
+              onClick={handleDisconnect}
+              style={{
+                padding: "8px 16px",
+                backgroundColor: "#f44336",
+                color: "white",
+                border: "none",
+                borderRadius: 6,
                 cursor: "pointer",
-                fontSize: "14px"
+                fontSize: 14,
               }}
             >
               Disconnect
             </button>
-            
             {isAuthenticated && (
-              <button 
-                onClick={handleLogout} 
-                style={{ 
-                  padding: "8px 16px", 
-                  backgroundColor: "#9e9e9e", 
-                  color: "white", 
-                  border: "none", 
-                  borderRadius: "6px", 
+              <button
+                onClick={handleLogout}
+                style={{
+                  padding: "8px 16px",
+                  backgroundColor: "#9e9e9e",
+                  color: "white",
+                  border: "none",
+                  borderRadius: 6,
                   cursor: "pointer",
-                  fontSize: "14px"
+                  fontSize: 14,
                 }}
               >
                 Logout
@@ -292,22 +278,26 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
         </div>
       )}
 
-      {/* Message Display */}
       {message && (
-        <div style={{
-          color: message.startsWith("❌") ? "#f44336" : "#4caf50",
-          padding: "15px",
-          backgroundColor: message.startsWith("❌") ? "rgba(244, 67, 54, 0.1)" : "rgba(76, 175, 80, 0.1)",
-          borderRadius: "8px",
-          textAlign: "center",
-          fontWeight: "bold",
-          border: message.startsWith("❌") ? "1px solid rgba(244, 67, 54, 0.3)" : "1px solid rgba(76, 175, 80, 0.3)"
-        }}>
+        <div
+          style={{
+            color: message.startsWith("❌") ? "#f44336" : "#4caf50",
+            padding: 15,
+            backgroundColor: message.startsWith("❌")
+              ? "rgba(244,67,54,0.1)"
+              : "rgba(76,175,80,0.1)",
+            borderRadius: 8,
+            textAlign: "center",
+            fontWeight: "bold",
+            border: message.startsWith("❌")
+              ? "1px solid rgba(244,67,54,0.3)"
+              : "1px solid rgba(76,175,80,0.3)",
+          }}
+        >
           {message}
         </div>
       )}
 
-      {/* CSS Animation */}
       <style>
         {`
           @keyframes spin {
@@ -321,3 +311,342 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
 };
 
 export default LoginForm;
+
+
+
+
+
+
+
+
+// // src/components/LoginForm.tsx
+// import React, { useState, useEffect } from "react";
+// import axios from "axios";
+// import {
+//   useActiveAccount,
+//   ConnectEmbed,
+//   useAuthToken,
+//   useProfiles,
+//   useWalletInfo,
+//   useActiveWallet,
+//   useDisconnect,
+// } from "thirdweb/react";
+// import { inAppWallet, createWallet } from "thirdweb/wallets";
+// import { client } from "../client";
+// import { passport } from "./Immutablelogins";
+
+// interface LoginFormProps {
+//   tokenId: string | null;
+// }
+
+// const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
+//   const [isAuthenticating, setIsAuthenticating] = useState(false);
+//   const [isAuthenticated, setIsAuthenticated] = useState(false);
+//   const [message, setMessage] = useState("");
+
+//   const activeAccount = useActiveAccount();
+//   const activeWallet = useActiveWallet();
+//   const { disconnect } = useDisconnect();
+//   const walletAddress = activeAccount?.address;
+
+//   const authToken = useAuthToken();
+//   const { data: profiles } = useProfiles({ client });
+//   const { data: walletInfo } = useWalletInfo(activeWallet?.id);
+
+//   const wallets = [
+//     inAppWallet({ auth: { options: ["email", "google", "discord", "telegram", "farcaster", "x"] } }),
+//     createWallet("io.metamask"),
+//     createWallet("io.ethermail"),
+//     createWallet("com.coinbase.wallet"),
+//     createWallet("me.rainbow"),
+//     createWallet("io.rabby"),
+//   ];
+
+//   const API_BASE =
+//     import.meta.env.VITE_API_BASE_URL ||
+//     "https://us-central1-nocodestudio-6a434.cloudfunctions.net";
+
+//   useEffect(() => {
+//     if (localStorage.getItem("customToken")) {
+//       setIsAuthenticated(true);
+//       setMessage("✅ You are already logged in!");
+//     }
+//   }, []);
+
+//   useEffect(() => {
+//     if (walletAddress && tokenId && !isAuthenticating && !isAuthenticated) {
+//       handleSaveToFirebase();
+//     }
+//   }, [walletAddress, tokenId, isAuthenticating, isAuthenticated, profiles]);
+
+//   const handleImmutableLogin = async () => {
+//     try {
+//       setIsAuthenticating(true);
+//       setMessage("🚀 Opening Passport popup…");
+
+//       // Opens the Immutable Passport popup and waits for login
+//       await passport.connectImx();
+
+//       // Fetch tokens from the SDK
+//       const accessToken = await passport.getAccessToken();
+//       const idToken     = await passport.getIdToken();
+//       // If you need the refresh token:
+//       // const refreshToken = await passport.getRefreshToken();
+
+//       // Persist them so they survive reloads
+//       localStorage.setItem("immutable_access_token", accessToken || "");
+//       localStorage.setItem("immutable_id_token", idToken || "");
+//       // localStorage.setItem("immutable_refresh_token", refreshToken);
+
+//       setMessage("✅ Passport popup login successful!");
+//     } catch (e: any) {
+//       console.error(e);
+//       setMessage("❌ " + (e.response?.data?.error || e.message || "Popup login failed."));
+//     } finally {
+//       setIsAuthenticating(false);
+//     }
+//   };
+
+//   const handleSaveToFirebase = async () => {
+//     if (!walletAddress || !tokenId) return;
+
+//     try {
+//       setIsAuthenticating(true);
+//       setMessage("🔄 Logging you in…");
+
+//       let userData: any = { address: walletAddress, authType: "wallet" };
+
+//       if (profiles && profiles.length > 0) {
+//         const p = profiles[0];
+//         userData.name = `User ${walletAddress.slice(0, 6)}`;
+//         userData.email = p.details?.email;
+//         userData.authMethod = p.type;
+//         userData.thirdwebJWT = authToken;
+//       } else {
+//         const name = walletInfo?.name || activeWallet?.id || "External Wallet";
+//         userData.name = `${name} User`;
+//         userData.email = `${walletAddress.toLowerCase()}@wallet.connect`;
+//         userData.walletType = activeWallet?.id;
+//       }
+
+//       const res = await axios.post(`${API_BASE}/loginUser`, {
+//         userData,
+//         token: tokenId,
+//       });
+
+//       if (authToken) localStorage.setItem("thirdwebJWT", authToken);
+//       localStorage.setItem("customToken", res.data.customToken || tokenId);
+
+//       setIsAuthenticated(true);
+//       setMessage("✅ You are now logged in!");
+//     } catch (e: any) {
+//       console.error(e);
+//       setMessage("❌ " + (e.response?.data?.error || e.message || "Login failed."));
+//     } finally {
+//       setIsAuthenticating(false);
+//     }
+//   };
+
+//   const handleDisconnect = () => {
+//     if (activeWallet) {
+//       disconnect(activeWallet);
+//       localStorage.removeItem("customToken");
+//       localStorage.removeItem("thirdwebJWT");
+//       setIsAuthenticated(false);
+//       setMessage("🔌 Wallet disconnected and logged out.");
+//     }
+//   };
+
+//   const handleLogout = () => {
+//     localStorage.removeItem("customToken");
+//     localStorage.removeItem("thirdwebJWT");
+//     setIsAuthenticated(false);
+//     setMessage("👋 You have logged out.");
+//   };
+
+//   return (
+//     <div style={{ padding: 20, maxWidth: 450, margin: "0 auto" }}>
+//       {tokenId && (
+//         <div style={{ marginBottom: 20, padding: 15, backgroundColor: "rgba(0,0,0,0.7)", borderRadius: 8 }}>
+//           <strong style={{ color: "white" }}>Session Token:</strong>
+//           <span style={{ color: "#4caf50", fontFamily: "monospace" }}> {tokenId}</span>
+//         </div>
+//       )}
+
+//       <h3 style={{ color: "white", textAlign: "center", marginBottom: 12, fontSize: 24 }}>
+//         Login
+//       </h3>
+
+//       <button
+//         onClick={handleImmutableLogin}
+//         style={{
+//           width: "100%",
+//           padding: "12px 0",
+//           backgroundColor: "#2563EB",
+//           color: "white",
+//           fontWeight: 600,
+//           borderRadius: 8,
+//           marginBottom: 24,
+//           border: "none",
+//           cursor: "pointer",
+//         }}
+//       >
+//         Login with Immutable Passport
+//       </button>
+
+//       {isAuthenticating && (
+//         <div
+//           style={{
+//             textAlign: "center",
+//             padding: 20,
+//             backgroundColor: "rgba(33,150,243,0.1)",
+//             borderRadius: 8,
+//             marginBottom: 20,
+//             border: "1px solid rgba(33,150,243,0.3)",
+//           }}
+//         >
+//           <div
+//             style={{
+//               display: "inline-block",
+//               width: 20,
+//               height: 20,
+//               border: "2px solid #2196F3",
+//               borderTop: "2px solid transparent",
+//               borderRadius: "50%",
+//               animation: "spin 1s linear infinite",
+//               marginBottom: 10,
+//             }}
+//           />
+//           <p style={{ color: "#2196F3", margin: 0, fontSize: 14 }}>Authenticating…</p>
+//         </div>
+//       )}
+
+//       <div style={{ display: "flex", justifyContent: "center", marginBottom: 30 }}>
+//         <ConnectEmbed client={client} wallets={wallets} onConnect={(w) => console.log(w)} />
+//       </div>
+
+//       {walletAddress && (
+//         <div
+//           style={{
+//             padding: 20,
+//             backgroundColor: isAuthenticated ? "rgba(76,175,80,0.1)" : "rgba(255,152,0,0.1)",
+//             borderRadius: 12,
+//             border: isAuthenticated
+//               ? "1px solid rgba(76,175,80,0.3)"
+//               : "1px solid rgba(255,152,0,0.3)",
+//             marginBottom: 20,
+//           }}
+//         >
+//           <h4
+//             style={{
+//               color: isAuthenticated ? "#4caf50" : "#ff9800",
+//               margin: "0 0 15px",
+//               textAlign: "center",
+//             }}
+//           >
+//             {isAuthenticated ? "✅ Successfully Logged In" : "🔄 Processing…"}
+//           </h4>
+
+//           <div style={{ marginBottom: 15 }}>
+//             <strong style={{ color: "white", fontSize: 14 }}>Wallet Address:</strong>
+//             <p
+//               style={{
+//                 color: "#4caf50",
+//                 fontFamily: "monospace",
+//                 fontSize: 12,
+//                 margin: "4px 0",
+//                 wordBreak: "break-all",
+//               }}
+//             >
+//               {walletAddress}
+//             </p>
+//           </div>
+
+//           {profiles && profiles.length > 0 && (
+//             <div style={{ marginBottom: 15 }}>
+//               <strong style={{ color: "white", fontSize: 14 }}>Login Method:</strong>
+//               <p style={{ color: "#ccc", fontSize: 12, margin: "4px 0" }}>
+//                 {profiles[0].type} ({profiles[0].details?.email || "No email"})
+//               </p>
+//             </div>
+//           )}
+
+//           <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 15 }}>
+//             <button
+//               onClick={handleDisconnect}
+//               style={{
+//                 padding: "8px 16px",
+//                 backgroundColor: "#f44336",
+//                 color: "white",
+//                 border: "none",
+//                 borderRadius: 6,
+//                 cursor: "pointer",
+//                 fontSize: 14,
+//               }}
+//             >
+//               Disconnect
+//             </button>
+//             {isAuthenticated && (
+//               <button
+//                 onClick={handleLogout}
+//                 style={{
+//                   padding: "8px 16px",
+//                   backgroundColor: "#9e9e9e",
+//                   color: "white",
+//                   border: "none",
+//                   borderRadius: 6,
+//                   cursor: "pointer",
+//                   fontSize: 14,
+//                 }}
+//               >
+//                 Logout
+//               </button>
+//             )}
+//           </div>
+//         </div>
+//       )}
+
+//       {message && (
+//         <div
+//           style={{
+//             color: message.startsWith("❌") ? "#f44336" : "#4caf50",
+//             padding: 15,
+//             backgroundColor: message.startsWith("❌")
+//               ? "rgba(244,67,54,0.1)"
+//               : "rgba(76,175,80,0.1)",
+//             borderRadius: 8,
+//             textAlign: "center",
+//             fontWeight: "bold",
+//             border: message.startsWith("❌")
+//               ? "1px solid rgba(244,67,54,0.3)"
+//               : "1px solid rgba(76,175,80,0.3)",
+//           }}
+//         >
+//           {message}
+//         </div>
+//       )}
+
+//       <style>
+//         {`
+//           @keyframes spin {
+//             0% { transform: rotate(0deg); }
+//             100% { transform: rotate(360deg); }
+//           }
+//         `}
+//       </style>
+//     </div>
+//   );
+// };
+
+// export default LoginForm;
+
+
+
+
+
+
+
+
+
+
+
