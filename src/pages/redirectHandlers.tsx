@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { passport } from "../components/Immutablelogins";
+import { passport } from "../utils/Immutablelogins";
 
 export default function RedirectHandler() {
   const navigate = useNavigate();

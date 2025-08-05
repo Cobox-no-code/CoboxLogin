@@ -10,9 +10,10 @@ import {             // ← import
   useActiveWallet,
   useDisconnect,
 } from "thirdweb/react";
+import {jwtDecode} from "jwt-decode";
 import { inAppWallet, createWallet } from "thirdweb/wallets";
 import { client } from "../client";
-import { passport } from "./Immutablelogins";
+import { passport } from "../utils/Immutablelogins";
 import { useNavigate } from "react-router-dom";
 
 interface LoginFormProps {
@@ -77,7 +78,22 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
       localStorage.setItem("immutable_access_token", accessToken || "");
       localStorage.setItem("immutable_id_token", idToken || "");
 
-      setMessage("✅ Passport popup login successful!");
+      if (!idToken) {
+        throw new Error("ID Token is undefined");
+      }
+      const decoded: any = jwtDecode(idToken);
+      const userData = {
+        immutableId: decoded.sub,
+        email: decoded.email,
+        displayName: decoded.name,
+      };
+      await axios.post(
+        `${API_BASE}/loginUser`,
+        { userData, token: accessToken },
+        { headers: { "Content-Type": "application/json" } }
+      );
+
+      setMessage("✅ Passport login & Firestore seed successful!");
 
       // 4) redirect user
       navigate("/dashboard", { replace: true });

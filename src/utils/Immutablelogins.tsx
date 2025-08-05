@@ -1,4 +1,4 @@
-// src/components/ImmutableLogin.tsx
+// src/utils/ImmutableLogin.tsx
 
 import { passport as passportModule, config as immConfig } from "@imtbl/sdk";
 
