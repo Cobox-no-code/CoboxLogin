@@ -12,6 +12,7 @@ export default defineConfig({
       './wallet/globalThis.safe/index.js': resolve(__dirname, 'src/empty-module.js'),
       './wallet/window.safe/image.js': resolve(__dirname, 'src/empty-module.js'),
       './wallet/window.safe/index.js': resolve(__dirname, 'src/empty-module.js'),
+      'window-const': resolve(__dirname, 'src/empty-module.js'),
       process: 'process/browser',
       buffer: 'buffer/',
     },
@@ -19,18 +20,6 @@ export default defineConfig({
   server: {
     fs: { strict: false },
     proxy: {
-      '/api/loginUser': {
-        target: 'https://us-central1-nocodestudio-6a434.cloudfunctions.net/loginUser',
-        changeOrigin: true,
-        rewrite: (path) => path.replace('/api/loginUser', ''),
-        secure: true,
-      },
-      '/api/verifyToken': {
-        target: 'https://us-central1-nocodestudio-6a434.cloudfunctions.net/verifyToken',
-        changeOrigin: true,
-        rewrite: (path) => path.replace('/api/verifyToken', ''),
-        secure: true,
-      },
       '/api': {
         target: 'https://us-central1-nocodestudio-6a434.cloudfunctions.net/',
         changeOrigin: true,
