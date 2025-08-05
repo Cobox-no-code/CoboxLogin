@@ -10,18 +10,15 @@ import {             // ← import
   useActiveWallet,
   useDisconnect,
 } from "thirdweb/react";
-import {jwtDecode} from "jwt-decode";
 import { inAppWallet, createWallet } from "thirdweb/wallets";
 import { client } from "../client";
 import { passport } from "../utils/Immutablelogins";
-import { useNavigate } from "react-router-dom";
 
 interface LoginFormProps {
   tokenId: string | null;
 }
 
 const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
-  const navigate = useNavigate(); // ← hook
 
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -63,47 +60,8 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
   }, [walletAddress, tokenId, isAuthenticating, isAuthenticated, profiles]);
 
   const handleImmutableLogin = async () => {
-    try {
-      setIsAuthenticating(true);
-      setMessage("🚀 Opening Passport popup…");
-
-      // 1) open popup & await login
-      await passport.connectImx();
-
-      // 2) grab tokens
-      const accessToken = await passport.getAccessToken();
-      const idToken     = await passport.getIdToken();
-
-      // 3) persist them
-      localStorage.setItem("immutable_access_token", accessToken || "");
-      localStorage.setItem("immutable_id_token", idToken || "");
-
-      if (!idToken) {
-        throw new Error("ID Token is undefined");
-      }
-      const decoded: any = jwtDecode(idToken);
-      const userData = {
-        immutableId: decoded.sub,
-        email: decoded.email,
-        displayName: decoded.name,
-      };
-      await axios.post(
-        `${API_BASE}/loginUser`,
-        { userData, token: accessToken },
-        { headers: { "Content-Type": "application/json" } }
-      );
-
-      setMessage("✅ Passport login & Firestore seed successful!");
-
-      // 4) redirect user
-      navigate("/dashboard", { replace: true });
-
-    } catch (e: any) {
-      console.error(e);
-      setMessage("❌ " + (e.response?.data?.error || e.message || "Popup login failed."));
-    } finally {
-      setIsAuthenticating(false);
-    }
+    // This now simply redirects to the Passport login page
+    await passport.login();
   };
 
   const handleSaveToFirebase = async () => {
