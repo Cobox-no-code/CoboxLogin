@@ -10,6 +10,8 @@ export default defineConfig({
       '@': resolve(__dirname, 'src'),
       './wallet/globalThis.safe/image.js': resolve(__dirname, 'src/empty-module.js'),
       './wallet/globalThis.safe/index.js': resolve(__dirname, 'src/empty-module.js'),
+      './wallet/window.safe/image.js': resolve(__dirname, 'src/empty-module.js'),
+      './wallet/window.safe/index.js': resolve(__dirname, 'src/empty-module.js'),
       process: 'process/browser',
       buffer: 'buffer/',
     },
