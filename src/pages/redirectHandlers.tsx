@@ -1,6 +1,6 @@
-// src/pages/redirect.tsx (or wherever your routes are)
+// src/pages/redirect.tsx
 import React, { useEffect, useState } from 'react';
-import { passport } from '../utils/Immutablelogins';
+import { passport } from '../utils/Immutablelogins'; // Fixed import path
 
 const RedirectPage: React.FC = () => {
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
@@ -9,22 +9,24 @@ const RedirectPage: React.FC = () => {
   useEffect(() => {
     const handleAuthCallback = async () => {
       try {
-        // Wait a moment for URL parameters to be processed
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        // Handle the OAuth callback
+        await passport.loginCallback();
         
-        // Try to connect after the redirect
+        // Get user info after successful callback
+        const userProfile = await passport.getUserInfo();
+        const accessToken = await passport.getAccessToken();
+        const idToken = await passport.getIdToken();
+        
+        // Get the wallet address
         const provider = await passport.connectEvm();
         const accounts = await provider.request({ method: 'eth_requestAccounts' });
         
-        if (accounts && accounts.length > 0) {
+        if (accounts && accounts.length > 0 && userProfile) {
           const address = accounts[0];
           
-          // Get tokens
-          const accessToken = await passport.getAccessToken();
-          const idToken = await passport.getIdToken();
-          
-          // Store the data
+          // Store the authentication data
           localStorage.setItem('immutable_address', address);
+          localStorage.setItem('immutable_user_profile', JSON.stringify(userProfile));
           if (accessToken) localStorage.setItem('immutable_access_token', accessToken);
           if (idToken) localStorage.setItem('immutable_id_token', idToken);
           
@@ -33,17 +35,23 @@ const RedirectPage: React.FC = () => {
           
           // Redirect back to main app after a brief delay
           setTimeout(() => {
-            window.location.href = '/'; // or wherever your login form is
+            window.location.href = '/';
           }, 2000);
           
         } else {
-          throw new Error('No accounts returned');
+          throw new Error('Authentication incomplete - missing user data');
         }
         
-      } catch (error) {
+      } catch (error: any) {
         console.error('Auth callback error:', error);
         setStatus('error');
-        setMessage('Authentication failed. Redirecting back...');
+        setMessage(`Authentication failed: ${error.message || 'Unknown error'}`);
+        
+        // Clear any partial auth data
+        localStorage.removeItem('immutable_address');
+        localStorage.removeItem('immutable_access_token');
+        localStorage.removeItem('immutable_id_token');
+        localStorage.removeItem('immutable_user_profile');
         
         // Redirect back to main app after error
         setTimeout(() => {
@@ -52,7 +60,18 @@ const RedirectPage: React.FC = () => {
       }
     };
 
-    handleAuthCallback();
+    // Only run if we have URL parameters indicating an auth callback
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.has('code') || urlParams.has('state')) {
+      handleAuthCallback();
+    } else {
+      // No auth parameters, redirect immediately
+      setStatus('error');
+      setMessage('Invalid redirect - no authentication data found');
+      setTimeout(() => {
+        window.location.href = '/';
+      }, 2000);
+    }
   }, []);
 
   return (
