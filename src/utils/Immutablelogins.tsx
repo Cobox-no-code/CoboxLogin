@@ -10,7 +10,7 @@ export const passport = new Passport({
     publishableKey: import.meta.env.VITE_IMMUTABLE_PUBLISHABLE_KEY!,
   },
   clientId: import.meta.env.VITE_IMMUTABLE_CLIENT_ID!,
-  redirectUri: "https://login.cobox.co/redirect",
+  redirectUri: window.location.origin +"/redirect",
   logoutRedirectUri: window.location.origin,
   audience: "platform_api",
   scope: "openid offline_access email transact",
