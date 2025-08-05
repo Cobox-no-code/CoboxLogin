@@ -86,7 +86,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
 
       // Get tokens from localStorage (set by redirect page)
       const accessToken = localStorage.getItem("immutable_access_token");
-      const idToken = localStorage.getItem("immutable_id_token");
+      // const idToken = localStorage.getItem("immutable_id_token");
 
       // Prepare user data for Firebase
       const userData = {
