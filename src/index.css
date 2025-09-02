@@ -29,7 +29,7 @@
 }
 
 .skew-container {
-  transform: skewX(-10deg);
+  /* transform: skewX(-10deg); */
   background: #131418;
   box-shadow: 0 10px 30px #191919;
   border-radius: 12px;
