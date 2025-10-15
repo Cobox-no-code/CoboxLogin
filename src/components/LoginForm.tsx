@@ -45,7 +45,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
 
   const API_BASE =
     import.meta.env.VITE_API_BASE_URL ||
-    "https://us-central1-nocodestudio-6a434.cloudfunctions.net";
+    "https://app.cobox.co/api";
 
   useEffect(() => {
     // Check for existing auth
@@ -86,32 +86,33 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
 
       // Get tokens from localStorage (set by redirect page)
       const accessToken = localStorage.getItem("immutable_access_token");
-      // const idToken = localStorage.getItem("immutable_id_token");
 
-      // Prepare user data for Firebase
-      const userData = {
-        address: address,
-        authType: "immutable_passport",
-        name: `Immutable User ${address.slice(0, 6)}`,
+      // Prepare user data for the new API endpoint
+      const requestBody = {
         email: `${address.toLowerCase()}@immutable.passport`,
+        name: `Immutable User ${address.slice(0, 6)}`,
+        wallet_address: address,
+        mobile_number: "",
+        verificationToken: accessToken || tokenId || ""
       };
 
-      // Save to Firebase
+      // Call the new API endpoint
       const res = await axios.post(
-        `${API_BASE}/loginUser`,
-        { userData, token: accessToken || tokenId },
+        `${API_BASE}/users/login-or-create`,
+        requestBody,
         { headers: { "Content-Type": "application/json" } }
       );
 
-      if (res.data.customToken) {
-        localStorage.setItem("customToken", res.data.customToken);
+      if (res.data.user) {
+        // Store user data
+        localStorage.setItem("customToken", accessToken || tokenId || "");
+        localStorage.setItem("userId", res.data.user.id.toString());
         setIsAuthenticated(true);
+        setMessage("✅ Immutable Passport login successful!");
       }
-
-      setMessage("✅ Immutable Passport login successful!");
     } catch (error: any) {
       console.error("Error completing Immutable login:", error);
-      setMessage("❌ " + (error.message || "Failed to complete login"));
+      setMessage("❌ " + (error.response?.data?.message || error.message || "Failed to complete login"));
     } finally {
       setIsAuthenticating(false);
     }
@@ -145,33 +146,50 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
     try {
       setIsAuthenticating(true);
       setMessage("🔄 Logging you in…");
-      let userData: any = { address: walletAddress, authType: "wallet" };
+      
+      let email = "";
+      let name = "";
+      let mobile_number = "";
       
       if (profiles && profiles.length > 0) {
         const p = profiles[0];
-        userData.name = `User ${walletAddress.slice(0, 6)}`;
-        userData.email = p.details?.email;
-        userData.authMethod = p.type;
-        userData.thirdwebJWT = authToken;
+        email = p.details?.email || `${walletAddress.toLowerCase()}@wallet.connect`;
+        // Extract name from email if available, or use wallet address
+        const emailName = email.split('@')[0];
+        name = emailName !== walletAddress.toLowerCase() ? emailName : `User ${walletAddress.slice(0, 6)}`;
+        // Check if phone number exists in profile details
+        mobile_number = (p.details as any)?.phone || "";
       } else {
-        const name = walletInfo?.name || activeWallet?.id || "External Wallet";
-        userData.name = `${name} User`;
-        userData.email = `${walletAddress.toLowerCase()}@wallet.connect`;
-        userData.walletType = activeWallet?.id;
+        const walletName = walletInfo?.name || activeWallet?.id || "External Wallet";
+        name = `${walletName} User`;
+        email = `${walletAddress.toLowerCase()}@wallet.connect`;
       }
+
+      // Prepare request body for the new API endpoint
+      const requestBody = {
+        email: email,
+        name: name,
+        wallet_address: walletAddress,
+        mobile_number: mobile_number,
+        verificationToken: tokenId
+      };
       
-      const res = await axios.post(`${API_BASE}/loginUser`, {
-        userData,
-        token: tokenId,
-      });
+      const res = await axios.post(
+        `${API_BASE}/users/login-or-create`,
+        requestBody,
+        { headers: { "Content-Type": "application/json" } }
+      );
       
-      if (authToken) localStorage.setItem("thirdwebJWT", authToken);
-      localStorage.setItem("customToken", res.data.customToken || tokenId);
-      setIsAuthenticated(true);
-      setMessage("✅ You are now logged in!");
+      if (res.data.user) {
+        if (authToken) localStorage.setItem("thirdwebJWT", authToken);
+        localStorage.setItem("customToken", tokenId);
+        localStorage.setItem("userId", res.data.user.id.toString());
+        setIsAuthenticated(true);
+        setMessage("✅ You are now logged in!");
+      }
     } catch (e: any) {
       console.error(e);
-      setMessage("❌ " + (e.response?.data?.error || e.message || "Login failed."));
+      setMessage("❌ " + (e.response?.data?.message || e.message || "Login failed."));
     } finally {
       setIsAuthenticating(false);
     }
@@ -182,6 +200,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
       disconnect(activeWallet);
       localStorage.removeItem("customToken");
       localStorage.removeItem("thirdwebJWT");
+      localStorage.removeItem("userId");
       setIsAuthenticated(false);
       setMessage("🔌 Wallet disconnected and logged out.");
     }
@@ -193,6 +212,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
     localStorage.removeItem("immutable_access_token");
     localStorage.removeItem("immutable_id_token");
     localStorage.removeItem("customToken");
+    localStorage.removeItem("userId");
     
     setIsImmutableLoggedIn(false);
     setImmutableAddress(null);
@@ -203,6 +223,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ tokenId }) => {
   const handleLogout = () => {
     localStorage.removeItem("customToken");
     localStorage.removeItem("thirdwebJWT");
+    localStorage.removeItem("userId");
     setIsAuthenticated(false);
     setMessage("👋 You have logged out.");
   };
